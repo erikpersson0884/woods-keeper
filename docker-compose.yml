@@ -8,7 +8,7 @@ services:
     container_name: portainer-updater
     restart: unless-stopped
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"
     environment:
       - PORTAINER_URL=${PORTAINER_URL:?Set PORTAINER_URL to an HTTPS Portainer URL}
       - ALLOW_INSECURE_PORTAINER_HTTP=${ALLOW_INSECURE_PORTAINER_HTTP:-false}

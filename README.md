@@ -90,7 +90,7 @@ services:
     container_name: woods-keeper
     restart: unless-stopped
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"
     environment:
       - PORTAINER_URL=https://<YOUR_PORTAINER_HOST>:9443
       - API_KEY=${API_KEY}
@@ -103,6 +103,9 @@ services:
 volumes:
   woods_keeper_data:
 ```
+
+The port is bound to localhost by default. Put the application behind a TLS
+reverse proxy or private VPN before making it available to other machines.
 
 Copy `.env.example` to `.env` and replace the placeholder values before
 starting the application. Do not commit `.env`; it may contain your Portainer
@@ -310,7 +313,7 @@ docker build -t woods-keeper .
 
 # Run locally
 docker run -d \
-  -p 5000:5000 \
+  -p 127.0.0.1:5000:5000 \
   -e PORTAINER_URL="https://portainer.example.com:9443" \
   -e API_KEY="ptr_..." \
   -e ADMIN_USERNAME="admin" \

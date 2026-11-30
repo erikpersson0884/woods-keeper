@@ -40,9 +40,15 @@ app.secret_key = SECRET_KEY or secrets.token_hex(32)
 SWEDEN_TIMEZONE = ZoneInfo("Europe/Stockholm")
 
 
+def _admin_credentials_configured():
+    return bool(ADMIN_USERNAME and ADMIN_PASSWORD)
+
+
 def requires_admin_auth(view):
     @wraps(view)
     def authenticated_view(*args, **kwargs):
+        if not _admin_credentials_configured():
+            return _authentication_required_response()
         if session.get("authenticated") is True:
             return view(*args, **kwargs)
         authorization = request.headers.get("Authorization", "")
@@ -105,6 +111,8 @@ def csrf_protected(view):
 
 
 def is_authenticated():
+    if not _admin_credentials_configured():
+        return False
     if session.get("authenticated") is True:
         return True
 
@@ -619,7 +627,8 @@ def login():
     password = request.form.get("password", "")
     submitted_token = request.form.get("csrf_token")
     if (
-        secrets.compare_digest(username, ADMIN_USERNAME)
+        _admin_credentials_configured()
+        and secrets.compare_digest(username, ADMIN_USERNAME)
         and secrets.compare_digest(password, ADMIN_PASSWORD)
         and submitted_token
         and secrets.compare_digest(get_csrf_token(), submitted_token)

@@ -267,6 +267,34 @@ class WoodsKeeperTestCase(unittest.TestCase):
 
         self.assertEqual(response.status_code, 401)
 
+    def test_authentication_fails_closed_when_admin_credentials_are_unset(self):
+        empty_credentials = base64.b64encode(b":").decode()
+        headers = {"Authorization": f"Basic {empty_credentials}"}
+
+        with (
+            patch.object(app, "ADMIN_USERNAME", ""),
+            patch.object(app, "ADMIN_PASSWORD", ""),
+        ):
+            response = self.client.get("/api/data", headers=headers)
+            self.assertEqual(response.status_code, 401)
+
+            self.authenticated_client()
+            response = self.client.get("/api/data")
+            self.assertEqual(response.status_code, 401)
+
+            response = self.client.get("/")
+            self.assertIn(b"Sign in to manage your Portainer stacks.", response.data)
+
+            response = self.client.post(
+                "/login",
+                data={
+                    "username": "",
+                    "password": "",
+                    "csrf_token": "csrf-token",
+                },
+            )
+            self.assertEqual(response.status_code, 401)
+
     def test_index_renders_login_and_dashboard(self):
         self.assertEqual(self.client.get("/").status_code, 200)
         self.authenticated_client()
