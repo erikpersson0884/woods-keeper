@@ -1,0 +1,53 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+const vm = require('node:vm');
+
+const root = path.join(__dirname, '..');
+const appearance = fs.readFileSync(path.join(root, 'static', 'appearance.js'), 'utf8');
+const login = fs.readFileSync(path.join(root, 'templates', 'login.html'), 'utf8');
+
+function loadAppearance(storage, withSettings = false) {
+    const documentElement = { dataset: {} };
+    const selects = {};
+    if (withSettings) {
+        for (const id of ['theme-select', 'style-select']) {
+            selects[id] = {
+                addEventListener(event, callback) { this[event] = callback; },
+            };
+        }
+    }
+    vm.runInNewContext(appearance, {
+        document: {
+            documentElement,
+            getElementById: id => selects[id] || null,
+        },
+        localStorage: {
+            getItem: key => storage[key] ?? null,
+            setItem: (key, value) => { storage[key] = value; },
+        },
+    });
+    return { documentElement, selects };
+}
+
+test('theme persists from settings to sign-in and back to the dashboard', () => {
+    const storage = { 'woods-keeper-style': 'hud' };
+    const settings = loadAppearance(storage, true);
+    assert.equal(settings.documentElement.dataset.theme, 'light');
+    settings.selects['theme-select'].value = 'dark';
+    settings.selects['theme-select'].change();
+    assert.equal(storage['woods-keeper-theme'], 'dark');
+
+    assert.match(login, /filename='appearance\.js'/);
+    assert.match(login, /:root\[data-theme="dark"\]/);
+    const signIn = loadAppearance(storage);
+    assert.equal(signIn.documentElement.dataset.theme, 'dark');
+    const dashboard = loadAppearance(storage);
+    assert.equal(dashboard.documentElement.dataset.theme, 'dark');
+    assert.equal(dashboard.documentElement.dataset.style, 'hud');
+
+    settings.selects['theme-select'].value = 'light';
+    settings.selects['theme-select'].change();
+    assert.equal(loadAppearance(storage).documentElement.dataset.theme, 'light');
+});
