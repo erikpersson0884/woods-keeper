@@ -65,6 +65,20 @@ select:disabled { opacity:.5; }
 .stack-card .skip { grid-column:1/-1; font-size:13px; color:var(--muted); padding-top:10px; border-top:1px solid var(--line); justify-content:space-between; display:flex; width:100%; }
 .webhook-setting { grid-column:1/-1; display:flex; justify-content:space-between; gap:10px; font-size:13px; color:var(--muted); padding-top:10px; border-top:1px solid var(--line); }
 .webhook-setting code { color:var(--ink); overflow-wrap:anywhere; text-align:right; }
+:root:not([data-stack-layout="grid"]) .default-dashboard .grid { grid-template-columns:1fr; }
+:root:not([data-stack-layout="grid"]) .default-dashboard .stack-card {
+    grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto auto;
+    grid-template-areas:"info webhook skip update";
+}
+:root:not([data-stack-layout="grid"]) .default-dashboard .stack-info { grid-area:info; min-width:0; }
+:root:not([data-stack-layout="grid"]) .default-dashboard .stack-card .ghost { grid-area:update; }
+:root:not([data-stack-layout="grid"]) .default-dashboard .stack-card .skip {
+    grid-area:skip; width:auto; padding:0; border:0;
+}
+:root:not([data-stack-layout="grid"]) .default-dashboard .webhook-setting {
+    grid-area:webhook; min-width:0; flex-direction:column; gap:0; padding:0; border:0;
+}
+:root:not([data-stack-layout="grid"]) .default-dashboard .webhook-setting code { text-align:left; }
 .stack-card.skipped { opacity:.7; }
 .ghost { border:1px solid var(--line); background:var(--panel); color:var(--ink); border-radius:8px; padding:6px 14px; font-weight:500; display:inline-flex; gap:8px; align-items:center; }
 .ghost:hover { border-color:var(--accent); color:var(--accent); }
@@ -83,7 +97,16 @@ pre { margin:0; background:var(--term); color:var(--term-ink); border-radius:10p
 .log-error { color:#ff7b83; }
 .log-json { color:#83d9ff; }
 .log-empty { color:#78879c; }
-@media (max-width:720px) { .grid { grid-template-columns:1fr; } .run { grid-template-columns:1fr; } .run .primary { justify-content:center; } }
+@media (max-width:720px) {
+    .grid { grid-template-columns:1fr; }
+    .run { grid-template-columns:1fr; }
+    .run .primary { justify-content:center; }
+    :root:not([data-stack-layout="grid"]) .default-dashboard .stack-card {
+        grid-template-columns:minmax(0,1fr) auto;
+        grid-template-areas:"info update" "webhook webhook" "skip skip";
+    }
+    :root:not([data-stack-layout="grid"]) .default-dashboard .stack-card .skip { width:100%; }
+}
 
 /* HUD skin */
 :root[data-style="hud"] {

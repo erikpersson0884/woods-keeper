@@ -32,6 +32,12 @@
                 <option value="hud">HUD</option>
             </select>
         </label>
+        <label class="setting-row" for="layout-select">Stack layout (default dashboard)
+            <select id="layout-select">
+                <option value="list">List</option>
+                <option value="grid">Grid</option>
+            </select>
+        </label>
         <h2>Dashboard content</h2>
         <label class="switch">Show webhook repositories
             <input type="checkbox" id="pref-webhooks" data-pref="showWebhooks" checked><i></i>
@@ -41,7 +47,7 @@
         </label>
     </section>
 </main>
-<script src="{{ url_for('static', filename='appearance.js', v='20261119-1') }}"></script>
+<script src="{{ url_for('static', filename='appearance.js', v='20261229-2') }}"></script>
 <script>
     (function () {
         const KEY = 'dashboardPrefs';

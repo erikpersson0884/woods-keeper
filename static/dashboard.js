@@ -159,7 +159,7 @@
         );
         $('stacks-grid').innerHTML = visible.length ? visible.map(s => `
             <article class="stack-card ${s.status === 'Active' ? '' : 'stopped'} ${s.excluded ? 'skipped' : ''}">
-                <div>
+                <div class="stack-info">
                     <h3><span class="dot"></span>${escapeHtml(s.name)}</h3>
                     <div class="state">${s.status === 'Active' ? 'Running' : 'Stopped'}</div>
                 </div>

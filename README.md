@@ -27,7 +27,7 @@ Built with **Python (Flask)**, **Shell scripting**, and **Docker**, it provides 
 * **Concurrent Updates**: Different stacks can update in parallel, with a maximum of three active updates. A second request for the same stack is queued and runs after the current update.
 * **Standalone Safety**: Intelligently skips standalone containers not associated with a Docker Compose stack to prevent unexpected breakages.
 * **Live Status & Logs**: Displays persistent, color-coded operation logs and execution statuses inside the browser. The latest 1,000 log lines are retained.
-* **Appearance Settings**: The selected theme and dashboard style are saved in the browser. The theme also applies to the sign-in page and remains selected after signing in.
+* **Appearance Settings**: The selected theme, dashboard style, and default dashboard stack layout (list or grid) are saved in the browser. The list is the default, and the theme also applies to the sign-in page.
 * **Raspberry Pi Support**: Docker images are built for `linux/arm64` (aarch64 Raspberry Pi OS).
 
 ---

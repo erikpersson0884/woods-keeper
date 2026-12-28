@@ -12,7 +12,7 @@ function loadAppearance(storage, withSettings = false) {
     const documentElement = { dataset: {} };
     const selects = {};
     if (withSettings) {
-        for (const id of ['theme-select', 'style-select']) {
+        for (const id of ['theme-select', 'style-select', 'layout-select']) {
             selects[id] = {
                 addEventListener(event, callback) { this[event] = callback; },
             };
@@ -28,8 +28,29 @@ function loadAppearance(storage, withSettings = false) {
             setItem: (key, value) => { storage[key] = value; },
         },
     });
+
     return { documentElement, selects };
 }
+
+test('stack layout defaults to list and preserves the selected grid layout', () => {
+    const storage = {};
+    const settings = loadAppearance(storage, true);
+    assert.equal(settings.documentElement.dataset.stackLayout, 'list');
+    assert.equal(settings.selects['layout-select'].value, 'list');
+
+    settings.selects['layout-select'].value = 'grid';
+    settings.selects['layout-select'].change();
+    assert.equal(storage['woods-keeper-stack-layout'], 'grid');
+    assert.equal(loadAppearance(storage).documentElement.dataset.stackLayout, 'grid');
+
+    const reopenedSettings = loadAppearance(storage, true);
+    reopenedSettings.selects['layout-select'].value = 'list';
+    reopenedSettings.selects['layout-select'].change();
+    assert.equal(loadAppearance(storage).documentElement.dataset.stackLayout, 'list');
+
+    storage['woods-keeper-stack-layout'] = 'invalid';
+    assert.equal(loadAppearance(storage).documentElement.dataset.stackLayout, 'list');
+});
 
 test('theme persists from settings to sign-in and back to the dashboard', () => {
     const storage = { 'woods-keeper-style': 'hud' };
