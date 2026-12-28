@@ -1,6 +1,9 @@
 import hashlib
 import hmac
 import json
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 import base64
@@ -92,6 +95,35 @@ class WoodsKeeperTestCase(unittest.TestCase):
             session["authenticated"] = True
             session["csrf_token"] = "csrf-token"
         return self.client
+
+    def test_templates_reload_only_in_mock_mode(self):
+        script = """
+import os
+import tempfile
+from pathlib import Path
+from jinja2 import FileSystemLoader
+import app
+
+with tempfile.TemporaryDirectory() as directory:
+    path = Path(directory) / "example.html"
+    path.write_text("before")
+    app.app.jinja_loader = FileSystemLoader(directory)
+    print(app.app.jinja_env.get_template("example.html").render())
+    old_mtime = path.stat().st_mtime
+    path.write_text("after")
+    os.utime(path, (old_mtime + 10, old_mtime + 10))
+    print(app.app.jinja_env.get_template("example.html").render())
+"""
+        for mode, expected in (("true", ["before", "after"]), ("false", ["before", "before"])):
+            with self.subTest(mock_mode=mode):
+                result = subprocess.run(
+                    [sys.executable, "-c", script],
+                    env={**os.environ, "MOCK_DATA": mode},
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+                self.assertEqual(result.stdout.splitlines(), expected)
 
     def test_mock_dashboard_uses_example_stacks_without_portainer(self):
         with (

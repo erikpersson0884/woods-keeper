@@ -5,45 +5,81 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Dashboard settings - Stack Manager</title>
     <link rel="icon" href="/favicon.ico" type="image/png">
-    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css', v='20261229-7') }}">
 </head>
 <body>
 <main class="settings-page">
-    <header class="top">
+    <header class="top settings-header">
         <div>
+            <div class="settings-kicker">Preferences</div>
             <h1>Dashboard settings</h1>
-            <div class="conn">Choose the dashboard appearance and what is shown. Saved in this browser.</div>
+            <p>Make your dashboard feel like yours.</p>
         </div>
         <div class="header-actions">
-            <a class="theme-toggle" href="/">Back to dashboard</a>
+            <a class="theme-toggle settings-back" href="/"><span aria-hidden="true">&larr;</span> Back to dashboard</a>
         </div>
     </header>
-    <section class="stack-card settings-list">
-        <h2>Appearance</h2>
-        <label class="setting-row" for="theme-select">Color theme
-            <select id="theme-select">
+    <div class="settings-note"><span class="dot" aria-hidden="true"></span> Your preferences are saved in this browser.</div>
+
+    <section class="settings-card" aria-labelledby="appearance-heading">
+        <div class="settings-card-header">
+            <span class="settings-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg>
+            </span>
+            <div><h2 id="appearance-heading">Appearance</h2><p>Choose how your dashboard looks.</p></div>
+        </div>
+        <div class="setting-row setting-select-row">
+            <div class="setting-details">
+                <span class="setting-row-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.2A8 8 0 0 1 9.8 4 8.5 8.5 0 1 0 20 14.2Z"></path></svg></span>
+                <div class="setting-copy"><label for="theme-select">Color theme</label><p id="theme-description">Choose a light or dark color palette.</p></div>
+            </div>
+            <select id="theme-select" aria-describedby="theme-description">
                 <option value="light">Light</option>
                 <option value="dark">Dark</option>
             </select>
-        </label>
-        <label class="setting-row" for="style-select">Dashboard style
-            <select id="style-select">
+        </div>
+        <div class="setting-row setting-select-row">
+            <div class="setting-details">
+                <span class="setting-row-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"></rect><path d="M8 21h8m-4-3v3"></path></svg></span>
+                <div class="setting-copy"><label for="style-select">Dashboard style</label><p id="style-description">Switch between the default dashboard and HUD.</p></div>
+            </div>
+            <select id="style-select" aria-describedby="style-description">
                 <option value="default">Default</option>
                 <option value="hud">HUD</option>
             </select>
-        </label>
-        <label class="setting-row" for="layout-select">Stack layout (default dashboard)
-            <select id="layout-select">
+        </div>
+        <div class="setting-row setting-select-row">
+            <div class="setting-details">
+                <span class="setting-row-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h2m4 0h10M4 12h2m4 0h10M4 18h2m4 0h10"></path></svg></span>
+                <div class="setting-copy"><label for="layout-select">Stack layout</label><p id="layout-description">Show stacks as a list or grid on the default dashboard.</p></div>
+            </div>
+            <select id="layout-select" aria-describedby="layout-description">
                 <option value="list">List</option>
                 <option value="grid">Grid</option>
             </select>
+        </div>
+    </section>
+
+    <section class="settings-card" aria-labelledby="content-heading">
+        <div class="settings-card-header">
+            <span class="settings-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 9h18M8 4v5"></path></svg>
+            </span>
+            <div><h2 id="content-heading">Dashboard content</h2><p>Choose what appears on your stacks.</p></div>
+        </div>
+        <label class="setting-row" for="pref-webhooks">
+            <span class="setting-details">
+                <span class="setting-row-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a4 4 0 0 0 5.7 0l2.8-2.8a4 4 0 0 0-5.7-5.7l-1.6 1.6"></path><path d="M14 11a4 4 0 0 0-5.7 0l-2.8 2.8a4 4 0 0 0 5.7 5.7l1.6-1.6"></path></svg></span>
+                <span class="setting-copy"><span class="setting-label">Webhook repositories</span><span class="setting-description">Show detected GitHub Container Registry repositories.</span></span>
+            </span>
+            <span class="switch settings-switch"><input type="checkbox" id="pref-webhooks" data-pref="showWebhooks" checked><i aria-hidden="true"></i></span>
         </label>
-        <h2>Dashboard content</h2>
-        <label class="switch">Show webhook repositories
-            <input type="checkbox" id="pref-webhooks" data-pref="showWebhooks" checked><i></i>
-        </label>
-        <label class="switch">Show "Skip global updates" toggle for every repo
-            <input type="checkbox" id="pref-skip" data-pref="showSkip" checked><i></i>
+        <label class="setting-row" for="pref-skip">
+            <span class="setting-details">
+                <span class="setting-row-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"></circle><path d="m6.3 6.3 11.4 11.4"></path></svg></span>
+                <span class="setting-copy"><span class="setting-label">Skip global updates</span><span class="setting-description">Show the exclusion toggle on each stack.</span></span>
+            </span>
+            <span class="switch settings-switch"><input type="checkbox" id="pref-skip" data-pref="showSkip" checked><i aria-hidden="true"></i></span>
         </label>
     </section>
 </main>

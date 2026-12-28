@@ -119,7 +119,8 @@ API key and dashboard password.
 For local development, set `MOCK_DATA=true` in `.env` and restart the app.
 The dashboard then uses example stacks and simulates updates without contacting
 Portainer or running the updater. Mock schedules and logs are stored separately
-in `data/mock/`. Authentication remains enabled. Docker Compose still requires
+in `data/mock/`, and template changes reload automatically. Authentication remains
+enabled. Docker Compose still requires
 the configured environment variables, which may be placeholders in mock mode.
 Leave `MOCK_DATA` unset or set it to `false` for real deployments.
 

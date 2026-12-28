@@ -37,6 +37,8 @@ from storage import (
 )
 
 app = Flask(__name__)
+if MOCK_DATA:
+    app.config["TEMPLATES_AUTO_RELOAD"] = True
 app.secret_key = SECRET_KEY or secrets.token_hex(32)
 SWEDEN_TIMEZONE = ZoneInfo("Europe/Stockholm")
 
