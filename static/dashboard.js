@@ -102,7 +102,7 @@
         $('hud-last-run').innerText = currentData.last_run || 'Never';
         $('hud-result').innerText = currentData.status || 'Idle';
         $('hud-result').className = `mono ${currentData.is_running ? 'warn' : 'ok'}`;
-        $('hud-portainer-status').innerText = currentData.portainer_connected ? 'ONLINE' : 'OFFLINE';
+        $('hud-portainer-status').innerText = currentData.mock_mode ? 'MOCK MODE' : currentData.portainer_connected ? 'ONLINE' : 'OFFLINE';
         $('hud-portainer-status').className = currentData.portainer_connected ? 'ok' : 'bad';
 
         const schedule = currentData.schedule || { enabled:false, interval:'1h' };
@@ -190,7 +190,7 @@
             const response = await fetch('/api/data');
             currentData = await response.json();
             stacks = currentData.stacks || [];
-            $('portainer-status').innerText = currentData.portainer_connected ? 'Connected to Portainer' : currentData.portainer_error;
+            $('portainer-status').innerText = currentData.mock_mode ? 'Mock mode — simulated data and updates' : currentData.portainer_connected ? 'Connected to Portainer' : currentData.portainer_error;
             $('connection-dot').className = `dot${currentData.portainer_connected ? '' : ' off'}`;
             $('last-run').innerText = currentData.last_run;
             const badge = $('status-badge');

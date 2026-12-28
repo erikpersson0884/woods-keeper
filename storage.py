@@ -1,8 +1,11 @@
 import json
 import os
 
-STATUS_FILE = "data/status.json"
-SCHEDULE_FILE = "data/schedule.json"
+from config import MOCK_DATA
+
+DATA_DIR = "data/mock" if MOCK_DATA else "data"
+STATUS_FILE = os.path.join(DATA_DIR, "status.json")
+SCHEDULE_FILE = os.path.join(DATA_DIR, "schedule.json")
 SCHEDULE_INTERVALS = {
     "15m": 15 * 60,
     "1h": 60 * 60,

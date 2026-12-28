@@ -9,6 +9,7 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:5000:5000"
+      - "127.0.0.1:3000:5000"
     environment:
       - PORTAINER_URL=${PORTAINER_URL:?Set PORTAINER_URL to an HTTPS Portainer URL}
       - ALLOW_INSECURE_PORTAINER_HTTP=${ALLOW_INSECURE_PORTAINER_HTTP:-false}
@@ -16,6 +17,7 @@ services:
       - ADMIN_USERNAME=${ADMIN_USERNAME:?Set ADMIN_USERNAME through your environment}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:?Set ADMIN_PASSWORD through your environment}
       - GITHUB_WEBHOOK_SECRET=${GITHUB_WEBHOOK_SECRET:-}
+      - MOCK_DATA=${MOCK_DATA:-false}
       - TZ=${TZ:-Europe/Stockholm}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock       # Needed to inspect/pull docker images

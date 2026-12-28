@@ -14,6 +14,9 @@ import storage
 
 class WoodsKeeperTestCase(unittest.TestCase):
     def setUp(self):
+        mock_data = patch.object(app, "MOCK_DATA", False)
+        mock_data.start()
+        self.addCleanup(mock_data.stop)
         self.temp_dir = tempfile.TemporaryDirectory()
         storage.STATUS_FILE = str(Path(self.temp_dir.name) / "status.json")
         storage.SCHEDULE_FILE = str(Path(self.temp_dir.name) / "schedule.json")
@@ -87,6 +90,51 @@ class WoodsKeeperTestCase(unittest.TestCase):
             session["authenticated"] = True
             session["csrf_token"] = "csrf-token"
         return self.client
+
+    def test_mock_dashboard_uses_example_stacks_without_portainer(self):
+        with (
+            patch.object(app, "MOCK_DATA", True),
+            patch("urllib.request.urlopen") as urlopen,
+        ):
+            response = self.client.get("/api/data", headers=self.admin_headers())
+
+        data = response.get_json()
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(data["mock_mode"])
+        self.assertTrue(data["portainer_connected"])
+        self.assertEqual({stack["status"] for stack in data["stacks"]}, {"Active", "Inactive"})
+        self.assertEqual(data["stacks"][0]["webhook_repositories"], ["example/web-app"])
+        urlopen.assert_not_called()
+
+    def test_mock_update_is_simulated_without_running_updater(self):
+        with (
+            patch.object(app, "MOCK_DATA", True),
+            patch("subprocess.Popen") as popen,
+        ):
+            app.run_update_process("1")
+
+        status = storage.load_status()
+        self.assertEqual(status["status"], "Simulated")
+        self.assertTrue(any("simulated" in line for line in status["logs"]))
+        popen.assert_not_called()
+
+    def test_mock_global_update_respects_exclusions_without_portainer(self):
+        storage.save_schedule({
+            "enabled": False,
+            "interval": "1h",
+            "excluded_stack_ids": ["2"],
+        })
+        with (
+            patch.object(app, "MOCK_DATA", True),
+            patch.object(app, "queue_stack_update") as queue_update,
+            patch("urllib.request.urlopen") as urlopen,
+        ):
+            app.queue_global_updates()
+
+        self.assertEqual(
+            [call.args[0] for call in queue_update.call_args_list], [1, 3, 4]
+        )
+        urlopen.assert_not_called()
 
     def test_valid_package_webhook_deploys_detected_stack(self):
         with (

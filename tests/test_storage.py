@@ -1,4 +1,7 @@
 import json
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -21,6 +24,21 @@ class StorageTestCase(unittest.TestCase):
         storage.save_status(value)
 
         self.assertEqual(storage.load_status(), value)
+
+    def test_mock_state_uses_separate_files(self):
+        paths = []
+        for enabled in ("true", "false"):
+            result = subprocess.run(
+                [sys.executable, "-c", "import storage; print(storage.STATUS_FILE); print(storage.SCHEDULE_FILE)"],
+                env={**os.environ, "MOCK_DATA": enabled},
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            paths.append(result.stdout.splitlines())
+
+        self.assertEqual(paths[0], ["data/mock/status.json", "data/mock/schedule.json"])
+        self.assertEqual(paths[1], ["data/status.json", "data/schedule.json"])
 
     def test_invalid_status_file_uses_defaults(self):
         Path(storage.STATUS_FILE).parent.mkdir()

@@ -107,10 +107,20 @@ volumes:
 
 The port is bound to localhost by default. Put the application behind a TLS
 reverse proxy or private VPN before making it available to other machines.
+The repository's local Docker Compose configuration also exposes the app at
+`http://localhost:3000`, alongside `http://localhost:5000`. When running
+`python app.py` directly, set `PORT=3000` in `.env` to use port 3000 instead.
 
 Copy `.env.example` to `.env` and replace the placeholder values before
 starting the application. Do not commit `.env`; it may contain your Portainer
 API key and dashboard password.
+
+For local development, set `MOCK_DATA=true` in `.env` and restart the app.
+The dashboard then uses example stacks and simulates updates without contacting
+Portainer or running the updater. Mock schedules and logs are stored separately
+in `data/mock/`. Authentication remains enabled. Docker Compose still requires
+the configured environment variables, which may be placeholders in mock mode.
+Leave `MOCK_DATA` unset or set it to `false` for real deployments.
 
 > **⚠️ Important Note on `PORTAINER_URL`:**
 > Use an HTTPS Portainer URL. Woods Keeper rejects plain HTTP so the API key cannot be sent unencrypted. Do **not** use `localhost` or `127.0.0.1` unless Portainer is reachable there with a trusted HTTPS certificate.
@@ -128,6 +138,7 @@ API key and dashboard password.
 | `ADMIN_PASSWORD` | **Yes** | *None* | Strong password required for HTTP Basic authentication on update requests. |
 | `GITHUB_WEBHOOK_SECRET` | **Yes for webhook deployments** | *None* | Secret used to verify GitHub's `X-Hub-Signature-256` header. |
 | `TZ` | No | `Europe/Stockholm` | Timezone used by shell-generated update logs. |
+| `MOCK_DATA` | No | `false` | Use example stacks and simulated updates for local development. |
 
 `PORTAINER_URL` must use HTTPS by default. To connect to an internal Portainer
 HTTP endpoint, explicitly set:

@@ -21,6 +21,7 @@ from config import (
     ADMIN_USERNAME,
     API_KEY,
     GITHUB_WEBHOOK_SECRET,
+    MOCK_DATA,
     PORT,
     PORTAINER_URL,
     SECRET_KEY,
@@ -144,6 +145,13 @@ webhook_dedup_lock = threading.Lock()
 recent_webhooks = {}
 WEBHOOK_DEDUPLICATION_SECONDS = 10 * 60
 MAX_RECENT_WEBHOOKS = 256
+MOCK_STACKS = [
+    {"Id": 1, "Name": "web-app", "EndpointId": 1, "Status": 1},
+    {"Id": 2, "Name": "monitoring", "EndpointId": 1, "Status": 1},
+    {"Id": 3, "Name": "database", "EndpointId": 1, "Status": 1},
+    {"Id": 4, "Name": "staging", "EndpointId": 1, "Status": 2},
+]
+MOCK_REPOSITORIES = {"1": {"example/web-app"}, "2": {"example/monitoring"}}
 
 
 def _is_duplicate_webhook(key):
@@ -195,6 +203,8 @@ def scheduled_update_loop():
         queue_global_updates()
 
 def get_portainer_stacks():
+    if MOCK_DATA:
+        return [stack.copy() for stack in MOCK_STACKS], None
     try:
         req = urllib.request.Request(
             f"{PORTAINER_URL}/api/stacks",
@@ -318,25 +328,29 @@ def run_update_process(stack_id):
         status_data["logs"] = logs[-1000:]
         save_status(status_data)
 
-    try:
-        cmd = ["./stack-updater.sh"]
-        process_env = os.environ.copy()
-        cmd.append(str(stack_id))
+    if MOCK_DATA:
+        output_lines = [f"Mock mode: stack {stack_id} redeployed (simulated)."]
+        final_status = "Simulated"
+    else:
+        try:
+            cmd = ["./stack-updater.sh"]
+            process_env = os.environ.copy()
+            cmd.append(str(stack_id))
 
-        process = subprocess.Popen(
-            cmd,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            env=process_env
-        )
-        output, _ = process.communicate()
+            process = subprocess.Popen(
+                cmd,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                env=process_env
+            )
+            output, _ = process.communicate()
 
-        output_lines = output.splitlines() if output else ["Update completed."]
-        final_status = "Success" if process.returncode == 0 else "Failed"
-    except Exception as e:
-        final_status = f"Error: {str(e)}"
-        output_lines.append(f"Execution Error: {str(e)}")
+            output_lines = output.splitlines() if output else ["Update completed."]
+            final_status = "Success" if process.returncode == 0 else "Failed"
+        except Exception as e:
+            final_status = f"Error: {str(e)}"
+            output_lines.append(f"Execution Error: {str(e)}")
 
     with status_lock:
         latest_status = load_status()
@@ -350,6 +364,8 @@ def run_update_process(stack_id):
 
 
 def _stack_repositories(stack_id):
+    if MOCK_DATA:
+        return MOCK_REPOSITORIES.get(str(stack_id), set()).copy()
     try:
         req = urllib.request.Request(
             f"{PORTAINER_URL}/api/stacks/{stack_id}/file",
@@ -458,6 +474,7 @@ def api_data():
         "logs": status_data.get("logs", []),
         "is_running": is_running,
         "schedule": schedule,
+        "mock_mode": MOCK_DATA,
         "portainer_connected": portainer_error is None,
         "portainer_error": portainer_error,
         "stacks": stack_list,
