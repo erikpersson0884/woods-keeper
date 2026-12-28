@@ -135,6 +135,7 @@ def is_authenticated():
 is_running = False
 update_lock = threading.Lock()
 active_stack_ids = set()
+stack_actions = {}
 pending_stack_ids = deque()
 pending_stack_id_set = set()
 MAX_CONCURRENT_UPDATES = 3
@@ -204,7 +205,8 @@ def scheduled_update_loop():
 
 def get_portainer_stacks():
     if MOCK_DATA:
-        return [stack.copy() for stack in MOCK_STACKS], None
+        with update_lock:
+            return [stack.copy() for stack in MOCK_STACKS], None
     try:
         req = urllib.request.Request(
             f"{PORTAINER_URL}/api/stacks",
@@ -221,7 +223,7 @@ def get_portainer_stacks():
 
 def _set_running_state():
     global is_running
-    is_running = bool(active_stack_ids or pending_stack_ids)
+    is_running = bool((active_stack_ids - stack_actions.keys()) or pending_stack_ids)
 
 
 def _stack_is_updating(stack_id):
@@ -232,6 +234,10 @@ def _stack_is_updating(stack_id):
             or normalized_id in pending_stack_id_set
         )
 
+def _stack_action(stack_id):
+    with update_lock:
+        return stack_actions.get(str(stack_id))
+
 
 def _start_pending_updates():
     while True:
@@ -239,10 +245,18 @@ def _start_pending_updates():
             if len(active_stack_ids) >= MAX_CONCURRENT_UPDATES or not pending_stack_ids:
                 _set_running_state()
                 return
+            next_index = next(
+                (index for index, queued_id in enumerate(pending_stack_ids)
+                 if queued_id not in active_stack_ids),
+                None,
+            )
+            if next_index is None:
+                _set_running_state()
+                return
+            pending_stack_ids.rotate(-next_index)
             stack_id = pending_stack_ids.popleft()
+            pending_stack_ids.rotate(next_index)
             pending_stack_id_set.discard(stack_id)
-            if stack_id in active_stack_ids:
-                continue
             active_stack_ids.add(stack_id)
             _set_running_state()
         threading.Thread(
@@ -460,9 +474,10 @@ def api_data():
             "id": stack_id,
             "name": s.get("Name"),
             "endpoint_id": s.get("EndpointId"),
-            "status": "Active" if s.get("Status") == 1 else "Inactive",
+            "status": {1: "Active", 2: "Inactive", 3: "Deploying", 4: "Error"}.get(s.get("Status"), "Unknown"),
             "excluded": str(s.get("Id")) in schedule["excluded_stack_ids"],
             "updating": _stack_is_updating(stack_id),
+            "operation": _stack_action(stack_id),
             "webhook_repositories": sorted(
                 _stack_repositories(stack_id)
             ) if stack_id is not None else [],
@@ -479,6 +494,68 @@ def api_data():
         "portainer_error": portainer_error,
         "stacks": stack_list,
     })
+
+
+@app.route("/api/stacks/<int:stack_id>/<any(start,stop):action>", methods=["POST"])
+@requires_admin_auth
+@csrf_protected
+def change_stack_state(stack_id, action):
+    stack_key = str(stack_id)
+    with update_lock:
+        if stack_key in active_stack_ids or stack_key in pending_stack_id_set:
+            return jsonify({"error": "A stack operation is already in progress or queued"}), 409
+        active_stack_ids.add(stack_key)
+        stack_actions[stack_key] = action
+        _set_running_state()
+
+    try:
+        stacks, error = get_portainer_stacks()
+        if error:
+            append_log(f"stack {stack_id} {action} failed: {error}")
+            return jsonify({"error": error}), 502
+        stack = next((item for item in stacks if item.get("Id") == stack_id), None)
+        if stack is None:
+            return jsonify({"error": "Stack not found"}), 404
+        expected_status = 2 if action == "start" else 1
+        if stack.get("Status") != expected_status:
+            return jsonify({"error": f"Cannot {action} stack in its current state"}), 409
+        endpoint_id = stack.get("EndpointId")
+        if type(endpoint_id) is not int or endpoint_id <= 0:
+            return jsonify({"error": "Stack has no valid Portainer environment"}), 502
+
+        if MOCK_DATA:
+            with update_lock:
+                next(item for item in MOCK_STACKS if item["Id"] == stack_id)["Status"] = (
+                    1 if action == "start" else 2
+                )
+        else:
+            req = urllib.request.Request(
+                f"{PORTAINER_URL}/api/stacks/{stack_id}/{action}?endpointId={endpoint_id}",
+                data=b"",
+                headers={"X-API-Key": API_KEY},
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=60):
+                    pass
+            except urllib.error.HTTPError as error:
+                message = f"Portainer returned HTTP {error.code}"
+                append_log(f"stack {stack_id} {action} failed: {message}")
+                return jsonify({"error": message}), 409 if error.code == 409 else 502
+            except (urllib.error.URLError, TimeoutError) as error:
+                message = f"Could not connect to Portainer: {error.reason if isinstance(error, urllib.error.URLError) else error}"
+                append_log(f"stack {stack_id} {action} failed: {message}")
+                return jsonify({"error": message}), 502
+
+        append_log(f"stack {stack_id} {action} {'simulated' if MOCK_DATA else 'completed'}")
+        return jsonify({"message": f"Stack {action} {'simulated' if MOCK_DATA else 'completed'}"})
+    finally:
+        with update_lock:
+            stack_actions.pop(stack_key, None)
+            active_stack_ids.discard(stack_key)
+            _set_running_state()
+        _start_pending_updates()
+
 
 @app.route("/api/update", methods=["POST"])
 @requires_admin_auth

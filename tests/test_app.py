@@ -27,6 +27,7 @@ class WoodsKeeperTestCase(unittest.TestCase):
         app.is_running = False
         with app.update_lock:
             app.active_stack_ids.clear()
+            app.stack_actions.clear()
             app.pending_stack_ids.clear()
             app.pending_stack_id_set.clear()
         with app.webhook_dedup_lock:
@@ -37,6 +38,7 @@ class WoodsKeeperTestCase(unittest.TestCase):
         app.is_running = False
         with app.update_lock:
             app.active_stack_ids.clear()
+            app.stack_actions.clear()
             app.pending_stack_ids.clear()
             app.pending_stack_id_set.clear()
         self.temp_dir.cleanup()
@@ -135,6 +137,96 @@ class WoodsKeeperTestCase(unittest.TestCase):
             [call.args[0] for call in queue_update.call_args_list], [1, 3, 4]
         )
         urlopen.assert_not_called()
+
+    def test_stack_controls_require_authentication_and_csrf(self):
+        response = self.client.post("/api/stacks/1/stop")
+        self.assertEqual(response.status_code, 401)
+        response = self.authenticated_client().post("/api/stacks/1/stop")
+        self.assertEqual(response.status_code, 403)
+
+    def test_mock_stack_controls_change_state_without_portainer(self):
+        mock_stacks = [stack.copy() for stack in app.MOCK_STACKS]
+        with (
+            patch.object(app, "MOCK_DATA", True),
+            patch.object(app, "MOCK_STACKS", mock_stacks),
+            patch("urllib.request.urlopen") as urlopen,
+        ):
+            stop = self.client.post("/api/stacks/1/stop", headers=self.admin_headers())
+            stopped = self.client.get("/api/data", headers=self.admin_headers()).get_json()
+            start = self.client.post("/api/stacks/1/start", headers=self.admin_headers())
+            started = self.client.get("/api/data", headers=self.admin_headers()).get_json()
+
+        self.assertEqual(stop.status_code, 200)
+        self.assertEqual(start.status_code, 200)
+        self.assertEqual(stopped["stacks"][0]["status"], "Inactive")
+        self.assertEqual(started["stacks"][0]["status"], "Active")
+        urlopen.assert_not_called()
+
+    def test_stack_controls_call_portainer_with_stack_environment(self):
+        for action, status in (("start", 2), ("stop", 1)):
+            with (
+                self.subTest(action=action),
+                patch.object(app, "get_portainer_stacks", return_value=(
+                    [{"Id": 7, "EndpointId": 12, "Status": status}], None
+                )),
+                patch("urllib.request.urlopen") as urlopen,
+            ):
+                response = self.client.post(f"/api/stacks/7/{action}", headers=self.admin_headers())
+
+            self.assertEqual(response.status_code, 200)
+            request = urlopen.call_args.args[0]
+            self.assertEqual(request.method, "POST")
+            self.assertEqual(request.full_url, f"{app.PORTAINER_URL}/api/stacks/7/{action}?endpointId=12")
+            self.assertEqual(request.get_header("X-api-key"), app.API_KEY)
+
+    def test_stack_controls_report_portainer_error_and_release_stack(self):
+        with (
+            patch.object(app, "get_portainer_stacks", return_value=(
+                [{"Id": 7, "EndpointId": 12, "Status": 1}], None
+            )),
+            patch("urllib.request.urlopen", side_effect=urllib.error.URLError("offline")),
+        ):
+            response = self.client.post("/api/stacks/7/stop", headers=self.admin_headers())
+
+        self.assertEqual(response.status_code, 502)
+        self.assertIn("offline", response.get_json()["error"])
+        self.assertNotIn("7", app.active_stack_ids)
+        self.assertNotIn("7", app.stack_actions)
+        self.assertFalse(app.is_running)
+
+    def test_stack_controls_reject_conflicts_and_invalid_stacks(self):
+        app.active_stack_ids.add("7")
+        with patch.object(app, "get_portainer_stacks") as get_stacks:
+            response = self.client.post("/api/stacks/7/stop", headers=self.admin_headers())
+        self.assertEqual(response.status_code, 409)
+        get_stacks.assert_not_called()
+        app.active_stack_ids.clear()
+
+        with patch.object(app, "get_portainer_stacks", return_value=(
+            [{"Id": 7, "EndpointId": 12, "Status": 3}], None
+        )), patch("urllib.request.urlopen") as urlopen:
+            self.assertEqual(self.client.post("/api/stacks/7/start", headers=self.admin_headers()).status_code, 409)
+            self.assertEqual(self.client.post("/api/stacks/8/start", headers=self.admin_headers()).status_code, 404)
+            urlopen.assert_not_called()
+
+    def test_queued_update_waits_for_active_stack_operation(self):
+        app.active_stack_ids.add("7")
+        app.pending_stack_ids.extend(["7", "8"])
+        app.pending_stack_id_set.update(["7", "8"])
+        with patch("app.threading.Thread") as thread:
+            app._start_pending_updates()
+            self.assertEqual(list(app.pending_stack_ids), ["7"])
+            self.assertEqual(thread.call_args.kwargs["args"], ("8",))
+            app.active_stack_ids.remove("7")
+            app._start_pending_updates()
+            self.assertEqual(list(app.pending_stack_ids), [])
+            self.assertEqual(thread.call_args.kwargs["args"], ("7",))
+
+    def test_stack_controls_do_not_report_a_global_update(self):
+        app.active_stack_ids.add("7")
+        app.stack_actions["7"] = "stop"
+        app._set_running_state()
+        self.assertFalse(app.is_running)
 
     def test_valid_package_webhook_deploys_detected_stack(self):
         with (

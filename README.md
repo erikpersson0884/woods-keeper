@@ -21,6 +21,7 @@ Built with **Python (Flask)**, **Shell scripting**, and **Docker**, it provides 
 * **Granular Redeployments**:
   * Trigger updates across all managed stacks globally.
   * Trigger manual redeployments for individual stacks directly from the Web UI.
+* **Stack Controls**: Start stopped stacks and stop running stacks from the dashboard. Global, scheduled, or manual updates can start a stopped stack again.
 * **Scheduled Updates**: Enable recurring global update checks from the dashboard header.
 * **Per-Stack Global Update Control**: Exclude selected stacks from global and scheduled updates while retaining manual updates with confirmation.
 * **GitHub Container Deployments**: Detect GHCR repositories from stack Compose files and redeploy the matching stack after a signed image publication webhook.

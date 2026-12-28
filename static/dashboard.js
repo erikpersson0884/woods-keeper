@@ -1,13 +1,14 @@
     let stacks = [], filter = 'all', query = '', currentData = {};
     let hudFilter = 'all', hudHighlight = -1, hudSegmentsBuilt = 0;
+    const pendingStackActions = new Set();
     let logLevel = 'normal';
     const $ = id => document.getElementById(id);
     const escapeHtml = value => String(value).replace(/[&<>"]/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[char]));
     const logLevelRank = { debug: 0, info: 1, normal: 2, bare: 3 };
     const getLogLevel = line => {
         const text = String(line).toLowerCase();
-        if (text.includes('--- update started:') || text.includes('redeploying stack') || text.includes('stack ') && text.includes(' redeployed')) return 'bare';
-        if (text.includes('webhook received') || text.includes('pull failed') || text.includes('portainer') || text.includes('execution error') || text.includes('update process') || text.includes('not found') || text.includes('no endpoint') || text.includes('already in progress')) return 'normal';
+        if (text.includes('--- update started:') || text.includes('redeploying stack') || text.includes('stack ') && (text.includes(' redeployed') || / (start|stop) (completed|simulated)/.test(text))) return 'bare';
+        if (text.includes('webhook received') || text.includes('pull failed') || text.includes('portainer') || text.includes('execution error') || text.includes('update process') || text.includes('not found') || text.includes('no endpoint') || text.includes('already in progress') || text.includes(' failed:')) return 'normal';
         if (text.includes('update found') || text.includes('skipping') || text.includes('duplicate') || text.includes('not mapped') || text.includes('unsupported event') || text.includes('not a container') || text.includes('no stack-managed') || text.includes('webhook accepted')) return 'info';
         return 'debug';
     };
@@ -16,7 +17,7 @@
         if (text.includes('--- update started:')) return 'log-run';
         if (getLogLevel(line) === 'normal') return 'log-error';
         if (getLogLevel(line) === 'info') return 'log-warn';
-        if (text.includes('success') || text.includes('updated') || text.includes('redeploying')) return 'log-success';
+        if (text.includes('success') || text.includes('updated') || text.includes('redeploying') || / (start|stop) (completed|simulated)/.test(text)) return 'log-success';
         if (text.startsWith('{') || text.startsWith('}') || text.startsWith('"')) return 'log-json';
         return 'log-info';
     };
@@ -98,7 +99,7 @@
         buildHudSegments();
         const running = stacks.filter(stack => stack.status === 'Active').length;
         $('hud-running').innerText = running;
-        $('hud-stopped').innerText = stacks.length - running;
+        $('hud-stopped').innerText = stacks.filter(stack => stack.status === 'Inactive').length;
         $('hud-last-run').innerText = currentData.last_run || 'Never';
         $('hud-result').innerText = currentData.status || 'Idle';
         $('hud-result').className = `mono ${currentData.is_running ? 'warn' : 'ok'}`;
@@ -117,13 +118,16 @@
             segment.setAttribute('class', `seg ${stack.status === 'Active' ? 'run' : 'stop'}${stack.excluded ? ' skip' : ''}${stack.updating ? ' busy' : ''}${index === hudHighlight ? ' hl' : ''}`);
         });
         const visible = stacks.map((stack, index) => [stack, index]).filter(([stack]) =>
-            hudFilter === 'all' || (hudFilter === 'running') === (stack.status === 'Active')
+            hudFilter === 'all' || (hudFilter === 'running' ? stack.status === 'Active' : stack.status === 'Inactive')
         );
         $('hud-list').innerHTML = visible.map(([stack, index]) =>
             `<div class="mod${stack.status === 'Active' ? '' : ' stopped'}${stack.excluded ? ' skipped' : ''}${index === hudHighlight ? ' hl' : ''}" data-index="${index}">
                 <span class="led"></span><span class="n">${escapeHtml(stack.name)}</span>
                 ${showPref('showSkip') ? `<label class="sk switch" title="Skip global updates"><span>SKIP</span><input type="checkbox" ${stack.excluded ? 'checked' : ''} data-hud-skip="${index}" aria-label="Skip global updates for ${escapeHtml(stack.name)}"><i></i></label>` : ''}
-                <button class="btn" data-hud-update="${index}" ${stack.updating ? 'disabled' : ''}>${stack.updating ? '...' : 'UPDATE'}</button>
+                <div class="stack-actions">
+                    <button class="btn" data-hud-update="${index}" ${stack.updating || pendingStackActions.has(stack.id) ? 'disabled' : ''}>${stack.updating && !stack.operation ? '...' : 'UPDATE'}</button>
+                    ${stackStateButton(stack, index, true)}
+                </div>
             </div>`
         ).join('');
         renderLogs($('hud-logs'), currentData.logs || []);
@@ -144,26 +148,41 @@
         }
     }
 
+    function stackStateButton(stack, identifier, hud = false) {
+        if (stack.status !== 'Active' && stack.status !== 'Inactive') return '';
+        const action = stack.status === 'Active' ? 'stop' : 'start';
+        const inProgress = stack.operation || (pendingStackActions.has(stack.id) ? action : null);
+        const busy = stack.updating || inProgress;
+        const label = inProgress ? `${inProgress === 'start' ? 'Starting' : 'Stopping'} ${stack.name}` : `${action === 'start' ? 'Start' : 'Stop'} ${stack.name}`;
+        const handler = hud ? `data-hud-action="${identifier}"` : `onclick="changeStackState(${stack.id}, '${action}')"`;
+        const icon = action === 'start' ? 'M8 5v14l11-7z' : 'M6 5h4v14H6z M14 5h4v14h-4z';
+        return `<button class="${hud ? 'btn' : 'ghost'} stack-state-action" ${handler} ${busy ? 'disabled' : ''} aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}"${inProgress ? ' aria-busy="true"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${icon}"></path></svg></button>`;
+    }
+
     function renderHealth() {
         const running = stacks.filter(s => s.status === 'Active').length;
-        const stopped = stacks.length - running;
+        const stopped = stacks.filter(s => s.status === 'Inactive').length;
+        const other = stacks.length - running - stopped;
         const total = stacks.length || 1;
         $('health').innerHTML = `<b class="r" style="width:${running / total * 100}%"></b><b class="s" style="width:${stopped / total * 100}%"></b>`;
-        $('legend').innerHTML = `<span><i class="dot"></i>${running} running</span><span><i class="dot off"></i>${stopped} stopped</span><span>${stacks.length} total</span>`;
+        $('legend').innerHTML = `<span><i class="dot"></i>${running} running</span><span><i class="dot off"></i>${stopped} stopped</span>${other ? `<span>${other} other</span>` : ''}<span>${stacks.length} total</span>`;
     }
 
     function renderStacks() {
         const visible = stacks.filter(s =>
-            (filter === 'all' || (filter === 'running') === (s.status === 'Active')) &&
+            (filter === 'all' || (filter === 'running' ? s.status === 'Active' : s.status === 'Inactive')) &&
             String(s.name).toLowerCase().includes(query)
         );
         $('stacks-grid').innerHTML = visible.length ? visible.map(s => `
             <article class="stack-card ${s.status === 'Active' ? '' : 'stopped'} ${s.excluded ? 'skipped' : ''}">
                 <div class="stack-info">
                     <h3><span class="dot"></span>${escapeHtml(s.name)}</h3>
-                    <div class="state">${s.status === 'Active' ? 'Running' : 'Stopped'}</div>
+                    <div class="state">${s.status === 'Active' ? 'Running' : s.status === 'Inactive' ? 'Stopped' : escapeHtml(s.status)}</div>
                 </div>
-                <button class="ghost" onclick="triggerStackUpdate(${s.id}, ${s.excluded})" ${s.updating ? 'disabled' : ''}>${s.updating ? 'Updating...' : 'Update'}</button>
+                <div class="stack-actions">
+                    <button class="ghost" onclick="triggerStackUpdate(${s.id}, ${s.excluded})" ${s.updating || pendingStackActions.has(s.id) ? 'disabled' : ''}>${s.updating && !s.operation ? 'Updating...' : 'Update'}</button>
+                    ${stackStateButton(s, s.id)}
+                </div>
                 ${showPref('showSkip') ? `<label class="skip switch">Skip global updates
                     <input type="checkbox" ${s.excluded ? 'checked' : ''} onchange="setStackExcluded(${s.id}, this.checked)"><i></i>
                 </label>` : ''}
@@ -215,6 +234,30 @@
     async function triggerStackUpdate(stackId, excluded) {
         if (excluded && !confirm('This stack is excluded from global updates. Are you sure you want to pull new images and update it now?')) return;
         await triggerUpdate(stackId);
+    }
+
+    async function changeStackState(stackId, action) {
+        const stack = stacks.find(item => item.id === stackId);
+        if (!stack || pendingStackActions.has(stackId)) return;
+        if (action === 'stop' && !confirm(`Stop ${stack.name}? Updates, including scheduled updates, may start it again.`)) return;
+        pendingStackActions.add(stackId);
+        renderStacks();
+        renderHud();
+        try {
+            const response = await fetch(`/api/stacks/${stackId}/${action}`, {
+                method:'POST',
+                headers:{'X-CSRF-Token':csrfToken},
+            });
+            if (!response.ok) {
+                const data = await response.json();
+                throw new Error(data.error || `HTTP ${response.status}`);
+            }
+        } catch (error) {
+            alert(`Could not ${action} ${stack.name}: ${error.message}`);
+        } finally {
+            pendingStackActions.delete(stackId);
+            await fetchData();
+        }
     }
 
     async function setStackExcluded(stackId, excluded) {
@@ -278,6 +321,11 @@
     $('hud-list').addEventListener('click', event => {
         const button = event.target.closest('[data-hud-update]');
         if (button) triggerHudStackUpdate(stacks[Number(button.dataset.hudUpdate)]);
+        const actionButton = event.target.closest('[data-hud-action]');
+        if (actionButton) {
+            const stack = stacks[Number(actionButton.dataset.hudAction)];
+            changeStackState(stack.id, stack.status === 'Active' ? 'stop' : 'start');
+        }
     });
     $('hud-list').addEventListener('change', event => {
         const checkbox = event.target.closest('[data-hud-skip]');

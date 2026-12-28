@@ -71,7 +71,7 @@ select:disabled { opacity:.5; }
     grid-template-areas:"info webhook skip update";
 }
 :root:not([data-stack-layout="grid"]) .default-dashboard .stack-info { grid-area:info; min-width:0; }
-:root:not([data-stack-layout="grid"]) .default-dashboard .stack-card .ghost { grid-area:update; }
+:root:not([data-stack-layout="grid"]) .default-dashboard .stack-actions { grid-area:update; }
 :root:not([data-stack-layout="grid"]) .default-dashboard .stack-card .skip {
     grid-area:skip; width:auto; padding:0; border:0;
 }
@@ -82,6 +82,9 @@ select:disabled { opacity:.5; }
 .stack-card.skipped { opacity:.7; }
 .ghost { border:1px solid var(--line); background:var(--panel); color:var(--ink); border-radius:8px; padding:6px 14px; font-weight:500; display:inline-flex; gap:8px; align-items:center; }
 .ghost:hover { border-color:var(--accent); color:var(--accent); }
+.stack-actions { display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; }
+.stack-state-action { width:36px; height:36px; padding:0; display:inline-flex; align-items:center; justify-content:center; }
+.stack-state-action svg { width:16px; height:16px; fill:currentColor; }
 .empty { grid-column:1/-1; text-align:center; padding:28px; color:var(--muted); }
 .logs-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
 .log-actions { display:flex; align-items:center; gap:10px; }
@@ -368,6 +371,7 @@ pre { margin:0; background:var(--term); color:var(--term-ink); border-radius:10p
     clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);
 }
 :root[data-style="hud"] .hud-dashboard .btn:hover:not(:disabled) { background:var(--hud-cy); color:var(--hud-bg); }
+:root[data-style="hud"] .hud-dashboard .btn.stack-state-action { padding:0; }
 :root[data-style="hud"] .hud-dashboard .btn:disabled { border-color:var(--hud-amber); color:var(--hud-amber); cursor:progress; }
 :root[data-style="hud"] .hud-dashboard pre {
     margin:0; background:var(--term); color:var(--term-ink); border:1px solid var(--line);
