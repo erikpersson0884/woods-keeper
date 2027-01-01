@@ -1,1 +1,1 @@
-{"enabled": false, "interval": "1h", "excluded_stack_ids": ["3"]}
+{"enabled": true, "interval": "6h", "excluded_stack_ids": ["3"]}

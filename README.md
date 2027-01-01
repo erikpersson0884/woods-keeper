@@ -14,7 +14,7 @@ Built with **Python (Flask)**, **Shell scripting**, and **Docker**, it provides 
 
 ---
 
-## 📸 Features
+## Features
 
 * **Portainer Integration**: Direct integration via Portainer's REST API using API Keys.
 * **Stack Discovery**: Dynamically fetches and lists all active stacks hosted on your target endpoint.
@@ -29,11 +29,13 @@ Built with **Python (Flask)**, **Shell scripting**, and **Docker**, it provides 
 * **Standalone Safety**: Intelligently skips standalone containers not associated with a Docker Compose stack to prevent unexpected breakages.
 * **Live Status & Logs**: Displays persistent, color-coded operation logs and execution statuses inside the browser. The latest 1,000 log lines are retained.
 * **Appearance Settings**: The selected theme, dashboard style, and default dashboard stack layout (list or grid) are saved in the browser. The list is the default, and the theme also applies to the sign-in page.
+* **Dashboard Content**: The global update box can be hidden in settings; it is shown by default. Hiding it does not disable scheduled updates.
+  Per-stack inclusion indicators can also be hidden, with their switches controlled by a separate dependent setting.
 * **Raspberry Pi Support**: Docker images are built for `linux/arm64` (aarch64 Raspberry Pi OS).
 
 ---
 
-## 🖼️ Screenshots
+## Screenshots
 
 | Dashboard | Items |
 |---|---|
@@ -42,7 +44,7 @@ Built with **Python (Flask)**, **Shell scripting**, and **Docker**, it provides 
 | ![Dashboard](docs/images/high-tech-dashboard.png) | |
 
 
-## 🏗️ Architecture Overview
+## Architecture Overview
 
 ```
                ┌─────────────────────────────────────────────┐
@@ -69,7 +71,7 @@ Built with **Python (Flask)**, **Shell scripting**, and **Docker**, it provides 
 
 ---
 
-## 🚀 Quick Start & Deployment
+## Quick Start & Deployment
 
 ### Prerequisites
 * Docker & Docker Compose installed.
@@ -129,7 +131,7 @@ Leave `MOCK_DATA` unset or set it to `false` for real deployments.
 
 ---
 
-## ⚙️ Environment Variables
+## Environment Variables
 
 | Variable | Required | Default | Description |
 | :--- | :---: | :---: | :--- |
@@ -153,7 +155,7 @@ ALLOW_INSECURE_PORTAINER_HTTP=true
 Never enable this setting when Portainer traffic can cross an untrusted network;
 the API key would be sent without transport encryption.
 
-## 🔎 SonarQube Analysis
+## SonarQube Analysis
 
 The repository includes a GitHub Actions workflow at
 `.github/workflows/sonarqube.yml`. It analyzes `app.py` and `stack-updater.sh`
@@ -176,7 +178,7 @@ persistent `data` volume and is disabled by default.
 
 ---
 
-## 📁 File Structure
+## File Structure
 
 ```
 .
@@ -193,7 +195,7 @@ persistent `data` volume and is disabled by default.
 
 ---
 
-## 🔌 API Endpoints
+## API Endpoints
 
 ### 1. `GET /`
 Renders the sign-in page for unauthenticated users and the primary web
@@ -263,9 +265,9 @@ Browser requests that change data use a session CSRF token. API clients using
 HTTP Basic authentication may continue to call the management endpoints
 directly without a session CSRF token.
 
-Each stack can be marked **Skip global updates** in the stack list. Excluded
-stacks are skipped by global and scheduled scans. Updating an excluded stack
-manually requires confirmation before Portainer pulls new images.
+Each stack has a global update switch in the stack list. When on, the stack is
+included in global and scheduled scans; when off, it is skipped. Updating a
+skipped stack manually requires confirmation before Portainer pulls new images.
 
 ### 5. `POST /api/webhooks/github`
 
@@ -304,7 +306,7 @@ multiple redeployments from multi-platform image builds.
 
 ---
 
-## 🔨 Local Development & Building
+## Local Development & Building
 
 Run the unit tests from the repository root with:
 

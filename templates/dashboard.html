@@ -3,66 +3,100 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <title>Stack Manager</title>
-    <link rel="icon" href="/favicon.ico" type="image/png">
+    <title>Woods Keeper</title>
+    <link rel="icon" href="{{ url_for('static', filename='woods_keeper_icon.svg') }}" type="image/svg+xml">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@500;600&family=Share+Tech+Mono&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css', v='20261229-4') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Orbitron:wght@500;700&family=Rajdhani:wght@500;600&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css', v='20270102-3') }}">
 
 </head>
 <body>
 <main class="default-dashboard">
-    <header class="top">
-        <div>
-            <h1>Stack Manager</h1>
-            <div class="conn"><span id="connection-dot" class="dot"></span><span id="portainer-status">Connecting to Portainer...</span></div>
+    <header class="app-header">
+        <div class="brand">
+            <img class="brand-mark" src="{{ url_for('static', filename='woods_keeper_icon.svg') }}" alt="">
+            <div class="brand-copy">
+                <h1>Woods Keeper</h1>
+                <span class="connection-badge"><span id="connection-dot" class="dot"></span><span id="portainer-status">Connecting to Portainer...</span></span>
+            </div>
         </div>
         <div class="header-actions">
-            <a class="theme-toggle" href="/settings">Settings</a>
+            <a class="header-button" href="/settings">Settings</a>
             <form method="post" action="/logout">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <button class="logout" type="submit">Sign out</button>
+                <button class="header-button sign-out" type="submit">Sign out</button>
             </form>
         </div>
     </header>
 
-    <section class="panel run" aria-label="Global update">
-        <div class="meta">
-            <div><span>Last global run</span><span id="last-run">Never</span></div>
-            <div><span>Result</span><span class="badge" id="status-badge">Idle</span></div>
-            <div><span>Next run</span><span id="next-run">Not scheduled</span></div>
-        </div>
-        <button class="primary" id="global-update-btn" onclick="triggerUpdate()">Check and update all stacks</button>
-        <div class="sched">
-            <label class="switch"><input type="checkbox" id="schedule-enabled" onchange="saveSchedule()"><i></i>Run on a schedule</label>
-            <select id="schedule-interval" onchange="saveSchedule()">
-                <option value="15m">Every 15 minutes</option><option value="1h">Every hour</option>
-                <option value="6h">Every 6 hours</option><option value="daily">Every day</option>
-            </select>
-            <span class="muted" id="schedule-status"></span>
-        </div>
-    </section>
-
-    <section class="panel" aria-label="Managed stacks">
-        <div class="top"><h2>Stacks</h2></div>
-        <div class="health" id="health" role="img" aria-label="Stack health"></div>
-        <div class="legend" id="legend"></div>
-        <div class="bar">
-            <input type="search" id="stack-search" placeholder="Search stacks" aria-label="Search stacks">
-            <div class="chips">
-                <button class="chip" data-filter="all" aria-pressed="true">All</button>
-                <button class="chip" data-filter="running" aria-pressed="false">Running</button>
-                <button class="chip" data-filter="stopped" aria-pressed="false">Stopped</button>
+    <div class="dashboard-grid">
+        <section class="panel stacks-panel" id="stacks-panel" aria-label="Managed stacks">
+            <div class="stack-summary">
+                <h2>Stacks</h2>
+                <div class="health-wrap">
+                    <div class="health" id="health" aria-hidden="true"></div>
+                    <div class="legend" id="legend"></div>
+                </div>
             </div>
-        </div>
-        <div class="grid" id="stacks-grid"><div class="empty">Loading stacks from Portainer...</div></div>
-    </section>
+            <div class="toolbar">
+                <div class="search-wrap">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                    <input type="search" id="stack-search" placeholder="Search stacks or repositories..." aria-label="Search stacks">
+                </div>
+                <div class="chips" aria-label="Stack filters">
+                    <button class="chip" data-filter="all" aria-pressed="true">All</button>
+                    <button class="chip" data-filter="running" aria-pressed="false">Running</button>
+                    <button class="chip" data-filter="stopped" aria-pressed="false">Stopped</button>
+                    <button class="chip" data-filter="error" aria-pressed="false">Error</button>
+                    <button class="chip" data-filter="excluded" aria-pressed="false">Excluded</button>
+                </div>
+            </div>
+            <div class="list-header" aria-hidden="true">
+                <span>Stack</span><span>Webhook repository</span><span class="global-header">Global</span><span>Actions</span>
+            </div>
+            <div class="grid" id="stacks-grid"><div class="empty">Loading stacks from Portainer...</div></div>
+        </section>
 
-    <section class="panel" aria-label="Execution logs">
-        <div class="logs-head"><h2>Execution logs</h2><div class="log-actions"><label for="log-level">Level</label><select id="log-level" data-log-level aria-label="Minimum log level"><option value="debug">Debug</option><option value="info">Info</option><option value="normal" selected>Normal</option><option value="bare">Bare necessary</option></select><button class="link" id="clear-logs">Clear</button></div></div>
-        <pre id="logs-container" aria-live="polite">No logs available yet.</pre>
-    </section>
+        <div class="right-column">
+            <section class="panel logs-panel" aria-label="Execution logs">
+                <div class="logs-head">
+                    <h2>Execution logs</h2>
+                    <div class="log-actions">
+                        <label for="log-level">Level</label>
+                        <select id="log-level" data-log-level aria-label="Minimum log level">
+                            <option value="debug">Debug</option><option value="info">Info</option><option value="normal" selected>Normal</option><option value="bare">Bare necessary</option>
+                        </select>
+                        <button class="clear-link" id="clear-logs">Clear</button>
+                    </div>
+                </div>
+                <pre id="logs-container" aria-live="polite">No logs available yet.</pre>
+            </section>
+
+            <section class="panel global-panel" id="global-update-panel" aria-label="Global update">
+                <div class="global-meta">
+                    <div><span>Last update</span><strong id="last-run">Never</strong></div>
+                    <div><span>Result</span><strong class="badge" id="status-badge">Idle</strong></div>
+                    <div><span>Schedule</span><strong id="next-run">Not scheduled</strong></div>
+                </div>
+                <div class="schedule-wrap" id="schedule-wrapper">
+                    <button class="schedule-button" id="schedule-button" type="button" aria-expanded="false" aria-controls="schedule-menu">
+                        <span id="schedule-status">Schedule: Off</span>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                    </button>
+                    <div class="schedule-menu" id="schedule-menu" hidden>
+                        <label class="schedule-toggle"><span>Schedule enabled</span><span class="switch"><input type="checkbox" id="schedule-enabled" onchange="saveSchedule()"><i></i></span></label>
+                        <label for="schedule-interval">Interval</label>
+                        <select id="schedule-interval" onchange="saveSchedule()">
+                            <option value="15m">Every 15 minutes</option><option value="1h">Every hour</option>
+                            <option value="6h">Every 6 hours</option><option value="daily">Every day</option>
+                        </select>
+                    </div>
+                </div>
+                <button class="primary" id="global-update-btn" onclick="triggerUpdate()">Check &amp; Update All</button>
+            </section>
+        </div>
+    </div>
 </main>
 <main class="hud-dashboard">
     <header>
@@ -135,7 +169,7 @@
     <script>
         const csrfToken = {{ csrf_token|tojson }};
     </script>
-    <script src="{{ url_for('static', filename='appearance.js', v='20261229-2') }}"></script>
-    <script src="{{ url_for('static', filename='dashboard.js', v='20261229-5') }}"></script>
+    <script src="{{ url_for('static', filename='appearance.js', v='20270102-1') }}"></script>
+    <script src="{{ url_for('static', filename='dashboard.js', v='20270102-3') }}"></script>
 </body>
 </html>

@@ -456,8 +456,8 @@ def settings():
 
 @app.route("/favicon.ico")
 def favicon():
-    favicon_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "favicon.png")
-    return send_file(favicon_path, mimetype="image/png")
+    favicon_path = os.path.join(app.static_folder, "woods_keeper_icon.svg")
+    return send_file(favicon_path, mimetype="image/svg+xml")
 
 
 

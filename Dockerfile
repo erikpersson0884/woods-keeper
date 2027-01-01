@@ -11,7 +11,7 @@ WORKDIR /app
 
 RUN pip install --no-cache-dir flask python-dotenv
 
-COPY app.py config.py storage.py stack-updater.sh favicon.png /app/
+COPY app.py config.py storage.py stack-updater.sh /app/
 COPY templates /app/templates
 COPY static /app/static
 RUN mkdir -p /app/data

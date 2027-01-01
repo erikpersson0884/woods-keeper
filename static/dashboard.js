@@ -89,7 +89,7 @@
             button.innerHTML = '<span>SCANNING</span><small>Update in progress</small>';
         } else if (hudHighlight >= 0 && stacks[hudHighlight]) {
             const stack = stacks[hudHighlight];
-            button.innerHTML = `<span class="nm">${escapeHtml(stack.name)}</span><small>${stack.status === 'Active' ? 'online' : 'offline'}${stack.excluded ? ' · skipped' : ''}<br>click to update</small>`;
+            button.innerHTML = `<span class="nm">${escapeHtml(stack.name)}</span><small>${stack.status === 'Active' ? 'online' : 'offline'}${stack.excluded && showPref('showGlobalInclusion') ? ' · skipped' : ''}<br>click to update</small>`;
         } else {
             button.innerHTML = '<span>ENGAGE</span><small>Check and update<br>all stacks</small>';
         }
@@ -97,6 +97,7 @@
 
     function renderHud() {
         buildHudSegments();
+        const showGlobalInclusion = showPref('showGlobalInclusion');
         const running = stacks.filter(stack => stack.status === 'Active').length;
         $('hud-running').innerText = running;
         $('hud-stopped').innerText = stacks.filter(stack => stack.status === 'Inactive').length;
@@ -115,15 +116,15 @@
 
         document.querySelectorAll('#hud-segments .seg').forEach((segment, index) => {
             const stack = stacks[index];
-            segment.setAttribute('class', `seg ${stack.status === 'Active' ? 'run' : 'stop'}${stack.excluded ? ' skip' : ''}${stack.updating ? ' busy' : ''}${index === hudHighlight ? ' hl' : ''}`);
+            segment.setAttribute('class', `seg ${stack.status === 'Active' ? 'run' : 'stop'}${stack.excluded && showGlobalInclusion ? ' skip' : ''}${stack.updating ? ' busy' : ''}${index === hudHighlight ? ' hl' : ''}`);
         });
         const visible = stacks.map((stack, index) => [stack, index]).filter(([stack]) =>
             hudFilter === 'all' || (hudFilter === 'running' ? stack.status === 'Active' : stack.status === 'Inactive')
         );
         $('hud-list').innerHTML = visible.map(([stack, index]) =>
-            `<div class="mod${stack.status === 'Active' ? '' : ' stopped'}${stack.excluded ? ' skipped' : ''}${index === hudHighlight ? ' hl' : ''}" data-index="${index}">
+            `<div class="mod${stack.status === 'Active' ? '' : ' stopped'}${stack.excluded && showGlobalInclusion ? ' skipped' : ''}${index === hudHighlight ? ' hl' : ''}" data-index="${index}">
                 <span class="led"></span><span class="n">${escapeHtml(stack.name)}</span>
-                ${showPref('showSkip') ? `<label class="sk switch" title="Skip global updates"><span>SKIP</span><input type="checkbox" ${stack.excluded ? 'checked' : ''} data-hud-skip="${index}" aria-label="Skip global updates for ${escapeHtml(stack.name)}"><i></i></label>` : ''}
+                ${showGlobalInclusion && showPref('showSkip') ? `<label class="sk switch" title="Include in global updates"><span>INCLUDE</span><input type="checkbox" ${stack.excluded ? '' : 'checked'} data-hud-include="${index}" aria-label="Include ${escapeHtml(stack.name)} in global updates"><i></i></label>` : ''}
                 <div class="stack-actions">
                     <button class="btn" data-hud-update="${index}" ${stack.updating || pendingStackActions.has(stack.id) ? 'disabled' : ''}>${stack.updating && !stack.operation ? '...' : 'UPDATE'}</button>
                     ${stackStateButton(stack, index, true)}
@@ -148,8 +149,14 @@
         }
     }
 
+    $('global-update-panel').hidden = !showPref('showGlobalUpdate');
+
     function stackStateButton(stack, identifier, hud = false) {
-        if (stack.status !== 'Active' && stack.status !== 'Inactive') return '';
+        if (stack.status !== 'Active' && stack.status !== 'Inactive') {
+            if (hud) return '';
+            const label = `Start or stop unavailable for ${stack.name}`;
+            return `<button class="ghost stack-state-action" disabled aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5v14l11-7z"></path></svg></button>`;
+        }
         const action = stack.status === 'Active' ? 'stop' : 'start';
         const inProgress = stack.operation || (pendingStackActions.has(stack.id) ? action : null);
         const busy = stack.updating || inProgress;
@@ -162,33 +169,54 @@
     function renderHealth() {
         const running = stacks.filter(s => s.status === 'Active').length;
         const stopped = stacks.filter(s => s.status === 'Inactive').length;
-        const other = stacks.length - running - stopped;
+        const error = stacks.filter(s => s.status === 'Error').length;
+        const other = stacks.length - running - stopped - error;
         const total = stacks.length || 1;
-        $('health').innerHTML = `<b class="r" style="width:${running / total * 100}%"></b><b class="s" style="width:${stopped / total * 100}%"></b>`;
-        $('legend').innerHTML = `<span><i class="dot"></i>${running} running</span><span><i class="dot off"></i>${stopped} stopped</span>${other ? `<span>${other} other</span>` : ''}<span>${stacks.length} total</span>`;
+        $('health').innerHTML =
+            `<b class="running" style="width:${running / total * 100}%"></b>` +
+            `<b class="stopped" style="width:${stopped / total * 100}%"></b>` +
+            `<b class="error" style="width:${error / total * 100}%"></b>`;
+        $('legend').innerHTML =
+            `<span><i></i>${running} running</span>` +
+            `<span><i class="stopped"></i>${stopped} stopped</span>` +
+            `<span><i class="error"></i>${error} error</span>` +
+            (other ? `<span>${other} other</span>` : '') +
+            `<span>${stacks.length} total</span>`;
     }
 
     function renderStacks() {
-        const visible = stacks.filter(s =>
-            (filter === 'all' || (filter === 'running' ? s.status === 'Active' : s.status === 'Inactive')) &&
-            String(s.name).toLowerCase().includes(query)
-        );
+        const showGlobalInclusion = showPref('showGlobalInclusion');
+        $('stacks-panel').dataset.showGlobalInclusion = String(showGlobalInclusion);
+        const visible = stacks
+            .filter(s => {
+                if (filter === 'running') return s.status === 'Active';
+                if (filter === 'stopped') return s.status === 'Inactive';
+                if (filter === 'error') return s.status === 'Error';
+                if (filter === 'excluded') return s.excluded;
+                return true;
+            })
+            .filter(s => {
+                const repositoryText = (s.webhook_repositories || []).join(' ');
+                return String(s.name).toLowerCase().includes(query) ||
+                    repositoryText.toLowerCase().includes(query);
+            })
+            .slice()
+            .sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, {sensitivity:'base'}));
         $('stacks-grid').innerHTML = visible.length ? visible.map(s => `
-            <article class="stack-card ${s.status === 'Active' ? '' : 'stopped'} ${s.excluded ? 'skipped' : ''}">
+            <article class="stack-card ${s.status === 'Active' ? '' : s.status === 'Inactive' ? 'stopped' : s.status === 'Error' ? 'error' : 'deploying'} ${s.excluded ? 'skipped' : ''}">
                 <div class="stack-info">
                     <h3><span class="dot"></span>${escapeHtml(s.name)}</h3>
-                    <div class="state">${s.status === 'Active' ? 'Running' : s.status === 'Inactive' ? 'Stopped' : escapeHtml(s.status)}</div>
+                    <div class="state">${s.status === 'Active' ? 'Running' : s.status === 'Inactive' ? 'Stopped' : s.status === 'Error' ? 'Error' : escapeHtml(s.status)}</div>
                 </div>
+                ${showPref('showWebhooks') ? `<div class="webhook-setting"><code>${escapeHtml((s.webhook_repositories || []).join(', ') || 'No repository detected')}</code></div>` : '<div class="webhook-setting"></div>'}
+                ${showGlobalInclusion ? `<div class="global-setting ${s.excluded ? 'skipped' : 'included'}">
+                    <span>${s.excluded ? 'Skipped' : 'Included'}</span>
+                    ${showPref('showSkip') ? `<label class="switch" title="Include in global updates"><input type="checkbox" ${s.excluded ? '' : 'checked'} onchange="setStackExcluded(${s.id}, !this.checked)" aria-label="Include ${escapeHtml(s.name)} in global updates"><i></i></label>` : ''}
+                </div>` : ''}
                 <div class="stack-actions">
                     <button class="ghost" onclick="triggerStackUpdate(${s.id}, ${s.excluded})" ${s.updating || pendingStackActions.has(s.id) ? 'disabled' : ''}>${s.updating && !s.operation ? 'Updating...' : 'Update'}</button>
                     ${stackStateButton(s, s.id)}
                 </div>
-                ${showPref('showSkip') ? `<label class="skip switch">Skip global updates
-                    <input type="checkbox" ${s.excluded ? 'checked' : ''} onchange="setStackExcluded(${s.id}, this.checked)"><i></i>
-                </label>` : ''}
-                ${showPref('showWebhooks') ? `<div class="webhook-setting">Webhook repository
-                    <code>${escapeHtml((s.webhook_repositories || []).join(', ') || 'No GHCR image detected')}</code>
-                </div>` : ''}
             </article>
         `).join('') : '<div class="empty">No stacks match your search. Clear the search or switch the filter to All.</div>';
     }
@@ -199,8 +227,9 @@
         const schedule = currentData.schedule || { enabled:false, interval:'1h' };
         $('schedule-enabled').checked = schedule.enabled;
         $('schedule-interval').value = schedule.interval;
-        $('schedule-interval').disabled = !schedule.enabled;
-        $('schedule-status').innerText = schedule.enabled ? 'Enabled' : 'Disabled';
+        $('schedule-status').innerText = schedule.enabled
+            ? `Schedule: On · ${intervalText[schedule.interval]}`
+            : `Schedule: Off · ${intervalText[schedule.interval]}`;
         $('next-run').innerText = schedule.enabled ? `Every ${intervalText[schedule.interval]}` : 'Not scheduled';
     }
 
@@ -211,12 +240,12 @@
             stacks = currentData.stacks || [];
             $('portainer-status').innerText = currentData.mock_mode ? 'Mock mode — simulated data and updates' : currentData.portainer_connected ? 'Connected to Portainer' : currentData.portainer_error;
             $('connection-dot').className = `dot${currentData.portainer_connected ? '' : ' off'}`;
-            $('last-run').innerText = currentData.last_run;
+            $('last-run').innerText = currentData.last_run || 'Never';
             const badge = $('status-badge');
-            badge.innerText = currentData.status;
+            badge.innerText = currentData.status || 'Idle';
             badge.className = `badge${currentData.is_running ? ' busy' : ''}`;
             $('global-update-btn').disabled = currentData.is_running;
-            $('global-update-btn').innerText = currentData.is_running ? 'Updating...' : 'Check and update all stacks';
+            $('global-update-btn').innerText = currentData.is_running ? 'Updating...' : 'Check & Update All';
             renderLogs($('logs-container'), currentData.logs || []);
             render();
             renderHud();
@@ -263,7 +292,7 @@
     async function setStackExcluded(stackId, excluded) {
         const response = await fetch('/api/stack-settings', { method:'POST', headers:{'Content-Type':'application/json', 'X-CSRF-Token':csrfToken}, body:JSON.stringify({stack_id:stackId, excluded}) });
         if (!response.ok) { alert('Could not save the stack update setting.'); fetchData(); }
-        else { const stack = stacks.find(s => s.id === stackId); if (stack) stack.excluded = excluded; renderStacks(); }
+        else { const stack = stacks.find(s => s.id === stackId); if (stack) stack.excluded = excluded; renderStacks(); renderHud(); }
     }
 
     async function saveSchedule() {
@@ -280,6 +309,14 @@
         document.querySelectorAll('[data-filter]').forEach(item => item.setAttribute('aria-pressed', item === button));
         renderStacks();
     });
+    if ($('schedule-button')) {
+        $('schedule-button').onclick = () => {
+            const menu = $('schedule-menu');
+            const open = menu.hidden;
+            menu.hidden = !open;
+            $('schedule-button').setAttribute('aria-expanded', String(open));
+        };
+    }
     async function clearLogs() {
         const response = await fetch('/api/logs', {
             method:'DELETE',
@@ -328,8 +365,8 @@
         }
     });
     $('hud-list').addEventListener('change', event => {
-        const checkbox = event.target.closest('[data-hud-skip]');
-        if (checkbox) setStackExcluded(stacks[Number(checkbox.dataset.hudSkip)].id, checkbox.checked);
+        const checkbox = event.target.closest('[data-hud-include]');
+        if (checkbox) setStackExcluded(stacks[Number(checkbox.dataset.hudInclude)].id, !checkbox.checked);
     });
     $('hud-list').addEventListener('mouseover', event => {
         const module = event.target.closest('.mod');

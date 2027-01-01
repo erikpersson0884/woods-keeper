@@ -12,8 +12,13 @@ const settingsPage = fs.readFileSync(path.join(root, 'templates', 'settings.html
 function loadAppearance(storage, withSettings = false) {
     const documentElement = { dataset: {} };
     const selects = {};
+    const layoutChoices = withSettings ? ['list', 'grid'].map(value => ({
+        value,
+        checked: false,
+        addEventListener(event, callback) { this[event] = callback; },
+    })) : [];
     if (withSettings) {
-        for (const id of ['theme-select', 'style-select', 'layout-select']) {
+        for (const id of ['theme-select', 'style-select']) {
             selects[id] = {
                 addEventListener(event, callback) { this[event] = callback; },
             };
@@ -23,6 +28,7 @@ function loadAppearance(storage, withSettings = false) {
         document: {
             documentElement,
             getElementById: id => selects[id] || null,
+            querySelectorAll: selector => selector === 'input[name="stack-layout"]' ? layoutChoices : [],
         },
         localStorage: {
             getItem: key => storage[key] ?? null,
@@ -30,23 +36,27 @@ function loadAppearance(storage, withSettings = false) {
         },
     });
 
-    return { documentElement, selects };
+    return { documentElement, selects, layoutChoices };
 }
 
 test('stack layout defaults to list and preserves the selected grid layout', () => {
     const storage = {};
     const settings = loadAppearance(storage, true);
     assert.equal(settings.documentElement.dataset.stackLayout, 'list');
-    assert.equal(settings.selects['layout-select'].value, 'list');
+    assert.equal(settings.layoutChoices[0].checked, true);
+    assert.equal(settings.layoutChoices[1].checked, false);
 
-    settings.selects['layout-select'].value = 'grid';
-    settings.selects['layout-select'].change();
+    settings.layoutChoices[1].checked = true;
+    settings.layoutChoices[1].change();
     assert.equal(storage['woods-keeper-stack-layout'], 'grid');
+    assert.equal(settings.layoutChoices[0].checked, false);
     assert.equal(loadAppearance(storage).documentElement.dataset.stackLayout, 'grid');
 
     const reopenedSettings = loadAppearance(storage, true);
-    reopenedSettings.selects['layout-select'].value = 'list';
-    reopenedSettings.selects['layout-select'].change();
+    assert.equal(reopenedSettings.layoutChoices[1].checked, true);
+    reopenedSettings.layoutChoices[0].checked = true;
+    reopenedSettings.layoutChoices[0].change();
+    assert.equal(reopenedSettings.layoutChoices[1].checked, false);
     assert.equal(loadAppearance(storage).documentElement.dataset.stackLayout, 'list');
 
     storage['woods-keeper-stack-layout'] = 'invalid';
@@ -76,13 +86,19 @@ test('theme persists from settings to sign-in and back to the dashboard', () => 
 
 test('settings content toggles preserve preferences in the browser', () => {
     const storage = { dashboardPrefs: JSON.stringify({ showWebhooks: false }) };
-    const inputs = ['showWebhooks', 'showSkip'].map(pref => ({
+    const inputs = ['showWebhooks', 'showSkip', 'showGlobalUpdate', 'showGlobalInclusion'].map(pref => ({
         dataset: { pref },
         addEventListener(event, callback) { this[event] = callback; },
     }));
     const script = settingsPage.match(/<script>\s*([\s\S]*?)<\/script>/)[1];
     vm.runInNewContext(script, {
-        document: { querySelectorAll: () => inputs },
+        document: {
+            querySelectorAll: () => inputs,
+            getElementById: id => inputs.find(input => input.dataset.pref === {
+                'pref-global-inclusion': 'showGlobalInclusion',
+                'pref-skip': 'showSkip',
+            }[id]),
+        },
         localStorage: {
             getItem: key => storage[key] ?? null,
             setItem: (key, value) => { storage[key] = value; },
@@ -91,7 +107,24 @@ test('settings content toggles preserve preferences in the browser', () => {
 
     assert.equal(inputs[0].checked, false);
     assert.equal(inputs[1].checked, true);
+    assert.equal(inputs[2].checked, true);
+    assert.equal(inputs[3].checked, true);
+    assert.equal(inputs[1].disabled, false);
     inputs[1].checked = false;
     inputs[1].change();
     assert.deepEqual(JSON.parse(storage.dashboardPrefs), { showWebhooks: false, showSkip: false });
+    inputs[2].checked = false;
+    inputs[2].change();
+    assert.deepEqual(JSON.parse(storage.dashboardPrefs), { showWebhooks: false, showSkip: false, showGlobalUpdate: false });
+    inputs[3].checked = false;
+    inputs[3].change();
+    assert.equal(inputs[1].disabled, true);
+    assert.equal(inputs[1].checked, false);
+    inputs[3].checked = true;
+    inputs[3].change();
+    assert.equal(inputs[1].disabled, false);
+    assert.equal(inputs[1].checked, false);
+    inputs[1].checked = true;
+    inputs[1].change();
+    assert.deepEqual(JSON.parse(storage.dashboardPrefs), { showWebhooks: false, showSkip: true, showGlobalUpdate: false, showGlobalInclusion: true });
 });

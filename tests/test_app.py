@@ -474,9 +474,13 @@ with tempfile.TemporaryDirectory() as directory:
 
     def test_favicon_is_served(self):
         response = self.client.get("/favicon.ico")
-
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.mimetype, "image/png")
+        try:
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.mimetype, "image/svg+xml")
+            icon_path = Path(app.app.static_folder) / "woods_keeper_icon.svg"
+            self.assertEqual(response.data, icon_path.read_bytes())
+        finally:
+            response.close()
 
     def test_basic_auth_allows_dashboard_api(self):
         stacks = [{

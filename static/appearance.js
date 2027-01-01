@@ -2,7 +2,7 @@
     const root = document.documentElement;
     const themeSelect = document.getElementById('theme-select');
     const styleSelect = document.getElementById('style-select');
-    const layoutSelect = document.getElementById('layout-select');
+    const layoutChoices = document.querySelectorAll('input[name="stack-layout"]');
 
     function applyTheme(theme) {
         root.dataset.theme = theme;
@@ -20,7 +20,7 @@
         layout = layout === 'grid' ? 'grid' : 'list';
         root.dataset.stackLayout = layout;
         localStorage.setItem('woods-keeper-stack-layout', layout);
-        if (layoutSelect) layoutSelect.value = layout;
+        layoutChoices.forEach(choice => { choice.checked = choice.value === layout; });
     }
 
     applyTheme(localStorage.getItem('woods-keeper-theme') || 'light');
@@ -29,5 +29,9 @@
 
     if (themeSelect) themeSelect.addEventListener('change', () => applyTheme(themeSelect.value));
     if (styleSelect) styleSelect.addEventListener('change', () => applyStyle(styleSelect.value));
-    if (layoutSelect) layoutSelect.addEventListener('change', () => applyLayout(layoutSelect.value));
+    layoutChoices.forEach(choice => {
+        choice.addEventListener('change', () => {
+            if (choice.checked) applyLayout(choice.value);
+        });
+    });
 })();
